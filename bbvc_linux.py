@@ -8,6 +8,7 @@ which swaps in what differs there:
 - Xlib told to expect threads, before Tk opens its window;
 - the mouse wheel: X11 sends it as Button-4/5, passed on as <MouseWheel>;
 - a field color Tk only knows on Windows, and deep-filter's file name;
+- the Trash instead of the Recycle Bin (deleting the original after a cut);
 - restarting after a git pull (sh instead of PowerShell); the Linux build
   (release/build/build_linux.sh) offers the release page instead of
   updating itself, and gives the programs it runs the system's
@@ -67,6 +68,8 @@ def install(module):
     module.DEEP_FILTER_EXE = "deep-filter"
     module.mpv_available = mpv_available
     module.load_mpv = load_mpv
+    module.move_to_trash = move_to_trash
+    module.TRASH_NAME = "the Trash"
     module.VideoPlayer.platform_options = MPV_OPTIONS
     _wrap_player(module.VideoPlayer)
     cls = module.LosslessVideoApp
@@ -234,6 +237,47 @@ def _wheel(event, delta):
             w.event_generate("<MouseWheel>", delta=delta, x=event.x, y=event.y)
     except tk.TclError:
         pass
+
+
+# ---- the Trash -----------------------------------------------------------------
+
+def move_to_trash(path):
+    """Moves path to the Trash: gio's (the desktop's own, a drive's own
+    .Trash-<uid> included), or else the home Trash by hand, as the
+    freedesktop.org spec lays it out. None when done, else why not."""
+    path = os.path.abspath(path)
+    try:
+        done = subprocess.run(["gio", "trash", "--", path], capture_output=True, text=True, timeout=60)
+        if done.returncode == 0 and not os.path.exists(path):
+            return None
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    import shutil
+    import time
+    from urllib.parse import quote
+    trash = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "Trash")
+    try:
+        os.makedirs(os.path.join(trash, "files"), exist_ok=True)
+        os.makedirs(os.path.join(trash, "info"), exist_ok=True)
+        name, ext = os.path.splitext(os.path.basename(path))
+        n = 1
+        target = name + ext
+        while (os.path.exists(os.path.join(trash, "files", target))
+               or os.path.exists(os.path.join(trash, "info", target + ".trashinfo"))):
+            n += 1
+            target = f"{name}.{n}{ext}"
+        info = os.path.join(trash, "info", target + ".trashinfo")
+        with open(info, "w", encoding="utf-8") as f:
+            f.write(f"[Trash Info]\nPath={quote(path)}\n"
+                    f"DeletionDate={time.strftime('%Y-%m-%dT%H:%M:%S')}\n")
+        try:
+            shutil.move(path, os.path.join(trash, "files", target))
+        except OSError:
+            os.remove(info)
+            raise
+    except OSError as exc:
+        return str(exc)
+    return None
 
 
 # ---- restart and update -----------------------------------------------------

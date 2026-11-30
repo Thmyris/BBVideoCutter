@@ -1408,6 +1408,36 @@ def launch_detached(cmd):
     return subprocess.Popen(cmd, creationflags=flags, close_fds=True)
 
 
+TRASH_NAME = "the Recycle Bin"   # where move_to_trash puts files (bbvc_linux: the Trash)
+
+
+def move_to_trash(path):
+    """Moves path to the Recycle Bin (bbvc_linux: the Trash). None when
+    done, else why not. Where there's no Recycle Bin (a removable drive),
+    Windows asks itself before deleting for good."""
+    from ctypes import wintypes
+
+    class SHFILEOPSTRUCTW(ctypes.Structure):
+        _fields_ = [("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT),
+                    ("pFrom", wintypes.LPCWSTR), ("pTo", wintypes.LPCWSTR),
+                    ("fFlags", ctypes.c_ushort), ("fAnyOperationsAborted", wintypes.BOOL),
+                    ("hNameMappings", ctypes.c_void_p), ("lpszProgressTitle", wintypes.LPCWSTR)]
+
+    FO_DELETE = 3
+    # Undo (the Recycle Bin), no "are you sure", no progress, no error
+    # boxes; but its own warning before deleting for good.
+    flags = 0x40 | 0x10 | 0x04 | 0x400 | 0x4000
+    op = SHFILEOPSTRUCTW(None, FO_DELETE, os.path.abspath(path) + "\0", None, flags)
+    shell32 = ctypes.WinDLL("shell32")
+    shell32.SHFileOperationW.argtypes = [ctypes.POINTER(SHFILEOPSTRUCTW)]
+    code = shell32.SHFileOperationW(ctypes.byref(op))
+    if op.fAnyOperationsAborted:
+        return "Cancelled."
+    if code:
+        return f"Windows refused (error {code:#x}); the file may be open in another program."
+    return None if not os.path.exists(path) else "The file is still there."
+
+
 def powershell_hidden(script):
     """powershell.exe command line running script with no window; the
     script goes in encoded, so any quotes and spaces in it survive."""
@@ -3577,9 +3607,17 @@ class LosslessVideoApp(_BaseTk):
             value=bool(self.settings.get("show_frame_buttons", False)))
         self.show_separate_tracks_var = tk.BooleanVar(
             value=bool(self.settings.get("show_save_tracks_separately", False)))
-        # After a cut (Cut tab): ask to open the cut in its place.
+        # After a cut (Cut tab): ask to open the cut in its place, and ask to
+        # delete the original, Yes greyed out for a while (_cut_ask_delete).
         self.ask_replace_after_cut_var = tk.BooleanVar(
             value=bool(self.settings.get("ask_replace_after_cut", False)))
+        self.ask_delete_after_cut_var = tk.BooleanVar(
+            value=bool(self.settings.get("ask_delete_after_cut", False)))
+        try:
+            delay = float(self.settings.get("delete_yes_delay", self.DEFAULT_DELETE_YES_DELAY))
+        except (TypeError, ValueError):
+            delay = self.DEFAULT_DELETE_YES_DELAY
+        self.delete_yes_delay = min(max(delay, 0.0), self.MAX_DELETE_YES_DELAY)
         # Every tab saves next to the source video, or asks where to save.
         self.save_to_source_var = tk.BooleanVar(
             value=bool(self.settings.get("save_to_current_folder", True)))
@@ -3793,6 +3831,11 @@ class LosslessVideoApp(_BaseTk):
             label="After a cut, ask to open the new video in place of the original",
             variable=self.ask_replace_after_cut_var,
             command=lambda: self._save_option("ask_replace_after_cut", self.ask_replace_after_cut_var),
+        )
+        options_menu.add_checkbutton(
+            label="After a cut, ask to delete the original video...",
+            variable=self.ask_delete_after_cut_var,
+            command=self._on_ask_delete_after_cut_toggled,
         )
 
         help_menu = self._add_menu_bar_menu("Help")
@@ -4866,6 +4909,10 @@ class LosslessVideoApp(_BaseTk):
         self._update_cut_range_buttons()
 
     DEFAULT_SEARCH_WINDOW = 8.0   # seconds; see _lossless_cut
+    # How long the Yes of "Delete the original video?" stays greyed out
+    # (_cut_ask_delete), in seconds: set in _ask_delete_yes_delay.
+    DEFAULT_DELETE_YES_DELAY = 3.0
+    MAX_DELETE_YES_DELAY = 60.0
 
     @staticmethod
     def _format_seconds(value):
@@ -4938,6 +4985,84 @@ class LosslessVideoApp(_BaseTk):
         dlg.grab_set()
         self.wait_window(dlg)
         self._search_window_dialog = None
+
+    def _on_ask_delete_after_cut_toggled(self):
+        """Options > After a cut, ask to delete the original video: turned
+        on, it asks how long Yes stays greyed out (like the Cutting Mode
+        menu's search window)."""
+        self._save_option("ask_delete_after_cut", self.ask_delete_after_cut_var)
+        if self.ask_delete_after_cut_var.get():
+            self._ask_delete_yes_delay()
+
+    def _ask_delete_yes_delay(self):
+        """A small dialog to set how long, in seconds, the Yes button of
+        "Delete the original video?" stays greyed out (0: right away).
+        Cancel keeps the current value. Waits until it is closed."""
+        default = self._format_seconds(self.DEFAULT_DELETE_YES_DELAY)
+        top = self._format_seconds(self.MAX_DELETE_YES_DELAY)
+        dlg = tk.Toplevel(self, bg="#f0f0f0")
+        dlg.withdraw()
+        dlg.title("Delete button delay")
+        dlg.transient(self)
+        dlg.resizable(False, False)
+        self._delete_delay_dialog = dlg     # for the tests
+        body = tk.Frame(dlg, bg="#f0f0f0", padx=px(16), pady=px(12))
+        body.pack(fill="both", expand=True)
+        tk.Label(body, bg="#f0f0f0", justify="left", anchor="w", wraplength=px(380),
+                 text="After a cut, you're asked whether to delete the original video. "
+                      "Its Yes button stays greyed out this long, so it isn't clicked by "
+                      "accident. 0 = right away.").pack(fill="x")
+        tk.Label(body, bg="#f0f0f0", anchor="w", font=("Segoe UI", 9, "bold"),
+                 text=f"Default: {default} seconds").pack(fill="x", pady=(px(8), px(6)))
+        row = tk.Frame(body, bg="#f0f0f0")
+        row.pack(fill="x")
+        tk.Label(row, text="Yes greyed out for:", bg="#f0f0f0").pack(side="left")
+        value_var = tk.StringVar(value=self._format_seconds(self.delete_yes_delay))
+        entry = tk.Entry(row, textvariable=value_var, width=8, justify="center")
+        entry.pack(side="left", padx=px(6))
+        tk.Label(row, text="seconds", bg="#f0f0f0").pack(side="left")
+        error_lbl = tk.Label(body, text="", bg="#f0f0f0", fg="#c42b1c", anchor="w")
+        error_lbl.pack(fill="x", pady=(px(4), 0))
+
+        def ok(event=None):
+            try:
+                value = float(value_var.get().strip().replace(",", "."))
+            except ValueError:
+                value = None
+            if value is None or not 0 <= value <= self.MAX_DELETE_YES_DELAY:
+                error_lbl.config(text=f"Enter a number of seconds from 0 to {top}.")
+                return
+            self.delete_yes_delay = value
+            self.settings["delete_yes_delay"] = value
+            save_settings(self.settings)
+            dlg.destroy()
+
+        def reset():
+            value_var.set(default)
+            error_lbl.config(text="")
+
+        buttons = tk.Frame(body, bg="#f0f0f0")
+        buttons.pack(fill="x", pady=(px(10), 0))
+        tk.Button(buttons, text="Cancel", width=9, command=dlg.destroy).pack(side="right")
+        tk.Button(buttons, text="OK", width=9, command=ok).pack(side="right", padx=(0, px(6)))
+        tk.Button(buttons, text=f"Reset to default ({default} s)",
+                  command=reset).pack(side="left")
+        dlg.bind("<Return>", ok)
+        dlg.bind("<Escape>", lambda e: dlg.destroy())
+
+        self._theme_tree(dlg)
+        dlg.update_idletasks()
+        self._set_title_bar_dark(self._is_dark(), dlg)
+        w, h = dlg.winfo_reqwidth(), dlg.winfo_reqheight()
+        x = self.winfo_rootx() + (self.winfo_width() - w) // 2
+        y = self.winfo_rooty() + (self.winfo_height() - h) // 3
+        dlg.geometry(f"+{max(0, x)}+{max(0, y)}")
+        dlg.deiconify()
+        entry.focus_set()
+        entry.select_range(0, "end")
+        dlg.grab_set()
+        self.wait_window(dlg)
+        self._delete_delay_dialog = None
 
     def _set_cut_controls_enabled(self, enabled: bool):
         state = "normal" if enabled else "disabled"
@@ -6592,6 +6717,7 @@ class LosslessVideoApp(_BaseTk):
         search_window = self.cut_search_window
 
         self._set_cut_controls_enabled(False)
+        self._cut_source = self.input_path     # the original, for _cut_done
         self.status_lbl.config(text="Cutting... 0%")
         threading.Thread(
             target=self._run_cut, args=(out_path, cut_mode, search_window), daemon=True
@@ -7417,16 +7543,96 @@ class LosslessVideoApp(_BaseTk):
             self.status_lbl.config(text=f"Saved ({how}): {info}")
             text = (f"Cut successful.\n\nScene saved to:\n{info}\n\n"
                     f"Cutting Mode: {how[0].upper()}{how[1:]}")
-            # The question after a cut, only when its option (Options menu)
-            # is on.
+            # The two questions after a cut, each only when its option
+            # (Options menu) is on.
             if self.ask_replace_after_cut_var.get():
                 self._saved_ask_open(text, info, 0, "newly cut video")
             else:
                 messagebox.showinfo("Done", text)
+            original = getattr(self, "_cut_source", None)
+            if self.ask_delete_after_cut_var.get() and original and os.path.isfile(original):
+                if self._cut_ask_delete(original):
+                    self._delete_original(original, info)
         else:
             self.status_lbl.config(text="Cut failed")
             messagebox.showerror("ffmpeg error",
                                   "The cut failed. Details:\n\n" + info)
+
+    def _cut_ask_delete(self, original):
+        """After a cut: "Delete the original video?", No and Yes, Yes greyed
+        out for the first delete_yes_delay seconds (counting down on it).
+        Enter and Esc are No. True for Yes. Waits until it is closed."""
+        dlg = tk.Toplevel(self, bg="#f0f0f0")
+        dlg.withdraw()
+        dlg.title("Delete the original?")
+        dlg.transient(self)
+        dlg.resizable(False, False)
+        self._delete_dialog = dlg     # for the tests
+        answer = {"yes": False}
+        body = tk.Frame(dlg, bg="#f0f0f0", padx=px(16), pady=px(12))
+        body.pack(fill="both", expand=True)
+        text = f"Delete the original video?\n\n{original}\n\nIt goes to {TRASH_NAME}."
+        waiting = sum(len(it["ranges"]) for it in self._bulk_waiting_rows(original))
+        if waiting:
+            text += (f"\n\n{waiting} scene{'' if waiting == 1 else 's'} of it on the bulk "
+                     f"cutting list can't be cut then.")
+        tk.Label(body, bg="#f0f0f0", justify="left", anchor="w", wraplength=px(460),
+                 text=text).pack(fill="x")
+
+        def yes():
+            answer["yes"] = True
+            dlg.destroy()
+
+        buttons = tk.Frame(body, bg="#f0f0f0")
+        buttons.pack(fill="x", pady=(px(12), 0))
+        no_btn = tk.Button(buttons, text="No", width=10, command=dlg.destroy)
+        no_btn.pack(side="right")
+        yes_btn = tk.Button(buttons, text="Yes", width=10, command=yes)
+        yes_btn.pack(side="right", padx=(0, px(6)))
+        for key in ("<Return>", "<Escape>"):
+            dlg.bind(key, lambda e: dlg.destroy())
+        until = time.monotonic() + self.delete_yes_delay
+
+        def count_down():
+            if not yes_btn.winfo_exists():
+                return
+            left = until - time.monotonic()
+            if left > 0:
+                yes_btn.config(state="disabled", text=f"Yes ({math.ceil(left)})")
+                dlg.after(100, count_down)
+            else:
+                yes_btn.config(state="normal", text="Yes")
+
+        count_down()
+
+        self._theme_tree(dlg)
+        dlg.update_idletasks()
+        self._set_title_bar_dark(self._is_dark(), dlg)
+        w, h = dlg.winfo_reqwidth(), dlg.winfo_reqheight()
+        x = self.winfo_rootx() + (self.winfo_width() - w) // 2
+        y = self.winfo_rooty() + (self.winfo_height() - h) // 3
+        dlg.geometry(f"+{max(0, x)}+{max(0, y)}")
+        dlg.deiconify()
+        no_btn.focus_set()
+        dlg.grab_set()
+        self.wait_window(dlg)
+        self._delete_dialog = None
+        return answer["yes"]
+
+    def _delete_original(self, original, new):
+        """Moves the cut's original video to the Recycle Bin (Trash). Where
+        it is open, the new cut takes its place: on the Cut tab now, on
+        Crop/Rotate and Audio when next shown (_show_shared_video)."""
+        if self.input_path and self._same_file(self.input_path, original):
+            self._load_video_for_cut(new)
+        elif self.shared_video and self._same_file(self.shared_video, original):
+            self._share_video(0, new)
+        error = move_to_trash(original)
+        if error:
+            self.status_lbl.config(text=f"Couldn't delete the original: {original}")
+            messagebox.showerror("Couldn't delete", f"The original video wasn't deleted:\n{original}\n\n{error}")
+        else:
+            self.status_lbl.config(text=f"Original moved to {TRASH_NAME}: {original}")
 
     # ====================================================================
     # COMBINE TAB
