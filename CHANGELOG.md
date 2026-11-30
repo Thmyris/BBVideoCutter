@@ -15,6 +15,7 @@ app's update box shows as "What's new").
 - **Audio: save the enabled tracks without combining them**, each kept as its own track at its own volume.
 - **After a cut, asking to open the new video is now an option** (Options menu), off by default.
 - **After a cut, ask to delete the original video** (Options menu, off by default). It goes to the Recycle Bin. Yes stays greyed out for 3 seconds; set your own delay, 0 allowed.
+- **Windows' installed apps list says "BarkBark Lossless Video Cutter vX.Y"** instead of "... version X.Y" (from the next installer on).
 
 ## v1.2 (2026-10-27)
 

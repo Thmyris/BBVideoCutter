@@ -24,6 +24,9 @@
 AppId={{9E7A6B8B-5C2E-4C9A-9E3B-2B7B6D1E4F21}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
+; "BarkBark Lossless Video Cutter v1.2" in Add or Remove Programs and in
+; Setup (Inno's default is "... version 1.2").
+AppVerName={#MyAppName} v{#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
