@@ -1,4 +1,6 @@
 """Keeps the windows a test or probe opens off the screen and out of the way.
+Part of the BarkBark desktop app kit (barkbark suite assets, apps/testing):
+apps copy it into their tests/ folder unchanged.
 
 GUI probes and screenshot scripts drive the real app window. Run on a desk
 that is in use, that window would flash up on the primary screen and take
@@ -21,7 +23,7 @@ nothing is ever seen or felt:
 
 The windows are mapped all the same: they have their real size and get
 their <Configure> events, so drawing and layout checks behave exactly as
-before. Set BBVC_SHOW_TESTS=1 to watch them, on the second monitor, still
+before. Set BARKBARK_SHOW_TESTS=1 to watch them, on the second monitor, still
 without losing the focus. Windows only; elsewhere install() only records
 that.
 
@@ -29,21 +31,20 @@ Usage, before the app (or any tk.Tk()) is created:
 
     import quiet_windows
     quiet = quiet_windows.install()
-    app = BBVideoCutter.LosslessVideoApp()
+    app = MyApp()          # a tk.Tk (or subclass), or any tk.Tk()
     ...
     app.destroy()
     quiet.uninstall()
 
-Adapted from The Organizer's tests/quiet_windows.py; this copy also covers
-the root window, since this app's main window is a tk.Tk subclass
-(TkinterDnD.Tk) rather than a Toplevel.
+First made for The Organizer, then BBVideoCutter (which added the root
+window, as its main window is a tk.Tk subclass, and native dialogs).
 """
 
 import ctypes
 import os
 import tkinter as tk
 
-ENV_SHOW = "BBVC_SHOW_TESTS"
+ENV_SHOW = "BARKBARK_SHOW_TESTS"
 MARGIN = 60                   # how far in from the second monitor's corner
 
 _WH_CBT = 5

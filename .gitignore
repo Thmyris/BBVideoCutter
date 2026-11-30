@@ -30,6 +30,9 @@ release/build/ffmpeg
 release/build/ffprobe
 release/build/deep-filter
 
+# What the tests make: media, settings, outputs, pictures, logs (tests/harness.py)
+tests/out/
+
 # Local tooling config
 .claude/
 
