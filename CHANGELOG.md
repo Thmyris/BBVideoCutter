@@ -13,6 +13,7 @@ app's update box shows as "What's new").
 - **A shorter About box.**
 - **Added easter eggs.**
 - **Audio: save the enabled tracks without combining them**, each kept as its own track at its own volume. Turn it on in Options.
+- **After a cut, asking to open the new video is now an option** (Options menu), off by default.
 
 ## v1.2 (2026-10-27)
 

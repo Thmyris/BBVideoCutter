@@ -3577,6 +3577,9 @@ class LosslessVideoApp(_BaseTk):
             value=bool(self.settings.get("show_frame_buttons", False)))
         self.show_separate_tracks_var = tk.BooleanVar(
             value=bool(self.settings.get("show_save_tracks_separately", False)))
+        # After a cut (Cut tab): ask to open the cut in its place.
+        self.ask_replace_after_cut_var = tk.BooleanVar(
+            value=bool(self.settings.get("ask_replace_after_cut", False)))
         # Every tab saves next to the source video, or asks where to save.
         self.save_to_source_var = tk.BooleanVar(
             value=bool(self.settings.get("save_to_current_folder", True)))
@@ -3784,6 +3787,12 @@ class LosslessVideoApp(_BaseTk):
             label='Show "Save enabled tracks without combining" on the Audio tab',
             variable=self.show_separate_tracks_var,
             command=self._on_show_separate_tracks_toggled,
+        )
+        options_menu.add_separator()
+        options_menu.add_checkbutton(
+            label="After a cut, ask to open the new video in place of the original",
+            variable=self.ask_replace_after_cut_var,
+            command=lambda: self._save_option("ask_replace_after_cut", self.ask_replace_after_cut_var),
         )
 
         help_menu = self._add_menu_bar_menu("Help")
@@ -7406,8 +7415,14 @@ class LosslessVideoApp(_BaseTk):
         if success:
             how = self._describe_cut_result(result)
             self.status_lbl.config(text=f"Saved ({how}): {info}")
-            self._saved_ask_open(f"Cut successful.\n\nScene saved to:\n{info}\n\n"
-                                 f"Cutting Mode: {how[0].upper()}{how[1:]}", info, 0, "newly cut video")
+            text = (f"Cut successful.\n\nScene saved to:\n{info}\n\n"
+                    f"Cutting Mode: {how[0].upper()}{how[1:]}")
+            # The question after a cut, only when its option (Options menu)
+            # is on.
+            if self.ask_replace_after_cut_var.get():
+                self._saved_ask_open(text, info, 0, "newly cut video")
+            else:
+                messagebox.showinfo("Done", text)
         else:
             self.status_lbl.config(text="Cut failed")
             messagebox.showerror("ffmpeg error",
