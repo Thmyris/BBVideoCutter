@@ -3605,8 +3605,6 @@ class LosslessVideoApp(_BaseTk):
         self.dark_mode_var = tk.BooleanVar(value=bool(self.settings.get("dark_mode", True)))
         self.show_frame_buttons_var = tk.BooleanVar(
             value=bool(self.settings.get("show_frame_buttons", False)))
-        self.show_separate_tracks_var = tk.BooleanVar(
-            value=bool(self.settings.get("show_save_tracks_separately", False)))
         # After a cut (Cut tab): ask to open the cut in its place, and ask to
         # delete the original, Yes greyed out for a while (_cut_ask_delete).
         self.ask_replace_after_cut_var = tk.BooleanVar(
@@ -3820,11 +3818,6 @@ class LosslessVideoApp(_BaseTk):
             label="Show frame by frame movement buttons in the video player",
             variable=self.show_frame_buttons_var,
             command=self._on_show_frame_buttons_toggled,
-        )
-        options_menu.add_checkbutton(
-            label='Show "Save enabled tracks without combining" on the Audio tab',
-            variable=self.show_separate_tracks_var,
-            command=self._on_show_separate_tracks_toggled,
         )
         options_menu.add_separator()
         options_menu.add_checkbutton(
@@ -5172,18 +5165,6 @@ class LosslessVideoApp(_BaseTk):
             self._fit_resize_buttons()
         if save:
             self._save_option("show_frame_buttons", self.show_frame_buttons_var)
-
-    def _on_show_separate_tracks_toggled(self, save=True):
-        """The Audio tab's "Save enabled tracks without combining" button, right of
-        "Save enabled tracks together!", or hidden (the default)."""
-        btn = getattr(self, "audio_separate_btn", None)   # the tab is built when first opened
-        if btn is not None:
-            if self.show_separate_tracks_var.get():
-                btn.pack(side="right", padx=(2, 0), fill="y", before=self.audio_finalize_btn)
-            else:
-                btn.pack_forget()
-        if save:
-            self._save_option("show_save_tracks_separately", self.show_separate_tracks_var)
 
     # The Cut tab's play / step / jump buttons and the 1 sec ... 3 min ones
     # are made wider than their text: 45%, or less in 5% steps until their
@@ -10311,6 +10292,7 @@ class LosslessVideoApp(_BaseTk):
             save_row, text="Save enabled tracks\nwithout combining", height=2, width=20,
             command=lambda: self._audio_finalize_clicked(separate=True)
         )
+        self.audio_separate_btn.pack(side="right", padx=(2, 0), fill="y")
         self.audio_separate_btn.config(state="disabled")
         Tooltip(self.audio_separate_btn, "Each enabled track stays its own track, at its volume.\n"
                                          "Only the audio part will be re-encoded.")
@@ -10321,8 +10303,6 @@ class LosslessVideoApp(_BaseTk):
         self.audio_finalize_btn.pack(side="left", fill="x", expand=True)
         self.audio_finalize_btn.config(state="disabled")
         Tooltip(self.audio_finalize_btn, "Only the audio part will be re-encoded.")
-        # Shown only when Options > Show "Save enabled tracks without combining" is on.
-        self._on_show_separate_tracks_toggled(save=False)
 
         targets =[self.audio_canvas, self.audio_tracks_canvas, self.audio_tracks_inner]
         if self.audio_player is not None:

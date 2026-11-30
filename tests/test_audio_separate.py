@@ -1,6 +1,6 @@
-"""Audio tab, "Save enabled tracks without combining": hidden by default,
-shown / hidden by its Options switch (saved), right of "Save enabled tracks
-together!", as tall. Saving keeps each enabled track as its own track at its
+"""Audio tab, "Save enabled tracks without combining": always there (no
+Options switch any more), right of "Save enabled tracks together!", as
+tall, greyed out until a video is open. Saving keeps each enabled track as its own track at its
 own volume (Game at 50%: about -6 dB, Mic as it was), with its name and
 language as in the source (MP4 keeps no names); a disabled track is left
 out; "together" still mixes into one track. MP4 and MKV. Pictures of the
@@ -21,7 +21,6 @@ m.messagebox.askyesno = lambda title, text, **k: boxes.append(("ask", text)) and
 m.messagebox.showerror = lambda title, text, **k: boxes.append(("error", text))
 app.save_to_source_var.set(True)
 app.warn_overwrite_var.set(False)
-LABEL = 'Show "Save enabled tracks without combining" on the Audio tab'
 
 
 def streams(path):
@@ -40,17 +39,17 @@ def mean_db(path, a):
 
 
 def body():
-    t.check("off by default", app.show_separate_tracks_var.get() is False)
     app._ensure_tab_built(4)
     app.notebook.select(4)
     t.settle(0.3)
     btn, fin = app.audio_separate_btn, app.audio_finalize_btn
     t.check("the button says: Save enabled tracks / without combining",
             btn.cget("text") == "Save enabled tracks\nwithout combining", btn.cget("text"))
-    t.check("hidden by default", btn.winfo_manager() == "")
+    t.check("shown, greyed out before a video is open",
+            btn.winfo_manager() == "pack" and str(btn.cget("state")) == "disabled")
     labels = [menu.entrycget(i, "label") for _b, menu in app._menu_bar_items
               for i in range(menu.index("end") + 1) if menu.type(i) == "checkbutton"]
-    t.check("Options has the switch", LABEL in labels, labels)
+    t.check("no Options switch for it", not any("without combining" in x for x in labels), labels)
 
     for ext in (".mp4", ".mkv"):
         src = t.copy_media("two_named" + ext, "two_named" + ext)
@@ -59,11 +58,6 @@ def body():
                    and app.audio_tracks[0]["volume_slider"], 15)
         t.settle(0.5)
         if ext == ".mp4":
-            app.show_separate_tracks_var.set(True)
-            app._on_show_separate_tracks_toggled()
-            t.settle(0.2)
-            t.check("switch on: shown, saved", btn.winfo_manager() == "pack"
-                    and t.saved().get("show_save_tracks_separately") is True)
             t.check("right of the together button, same row, as tall",
                     btn.winfo_x() >= fin.winfo_x() + fin.winfo_width() and btn.winfo_y() == fin.winfo_y()
                     and btn.winfo_height() == fin.winfo_height(),
@@ -108,12 +102,6 @@ def body():
         s = streams(out)
         t.check(f"{ext} together: still one mixed track", len([x for x in s if x[0] == "audio"]) == 1, s)
         t.check(f"{ext} together: its box as before", boxes and "Mixed video saved to:" in boxes[0][1], boxes)
-
-    app.show_separate_tracks_var.set(False)
-    app._on_show_separate_tracks_toggled()
-    t.settle(0.1)
-    t.check("switch off: hidden again, saved", btn.winfo_manager() == ""
-            and t.saved().get("show_save_tracks_separately") is False)
 
 
 t.run(body)
