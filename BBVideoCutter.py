@@ -5006,7 +5006,7 @@ class LosslessVideoApp(_BaseTk):
         tk.Label(body, bg="#f0f0f0", justify="left", anchor="w", wraplength=px(380),
                  text="After a cut, you're asked whether to delete the original video. "
                       "Its Yes button stays greyed out this long, so it isn't clicked by "
-                      "accident. 0 = right away.").pack(fill="x")
+                      "accident.").pack(fill="x")
         tk.Label(body, bg="#f0f0f0", anchor="w", font=("Segoe UI", 9, "bold"),
                  text=f"Default: {default} seconds").pack(fill="x", pady=(px(8), px(6)))
         row = tk.Frame(body, bg="#f0f0f0")

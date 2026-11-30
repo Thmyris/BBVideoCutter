@@ -94,6 +94,7 @@ def set_delay(value, picture=None):
     """Turns the delete option on, types value in its delay dialog, OK;
     Cancel if it's refused. seen["error"]: the refusal's words."""
     def act(d, s):
+        s["texts"] = texts(d)
         if picture:
             harness_pic(d, picture)
         entry = t.widgets(d, m.tk.Entry)[0]
@@ -158,6 +159,10 @@ def body():
         seen = set_delay(value, "delete_delay_dialog.png" if value == "-1" else None)
         t.check(f"delay {value}: refused, option off", seen.get("error") == ["Enter a number of seconds from 0 to 60."]
                 and app.delete_yes_delay == 3.0 and not app.ask_delete_after_cut_var.get(), seen)
+    t.check("delay dialog: its explanation, without \"0 = right away\"",
+            "After a cut, you're asked whether to delete the original video. Its Yes button stays "
+            "greyed out this long, so it isn't clicked by accident." in seen.get("texts", [])
+            and not any("right away" in x for x in seen.get("texts", [])), seen.get("texts"))
     set_delay("0")
     t.check("delay 0: taken, saved, option on", app.delete_yes_delay == 0.0
             and t.saved().get("delete_yes_delay") == 0.0 and t.saved().get("ask_delete_after_cut") is True)
