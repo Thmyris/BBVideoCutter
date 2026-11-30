@@ -4989,15 +4989,17 @@ class LosslessVideoApp(_BaseTk):
     def _on_ask_delete_after_cut_toggled(self):
         """Options > After a cut, ask to delete the original video: turned
         on, it asks how long Yes stays greyed out (like the Cutting Mode
-        menu's search window)."""
+        menu's search window). It is only on once that's OKed: Cancel (Esc,
+        the window's close) leaves it off."""
+        if self.ask_delete_after_cut_var.get() and not self._ask_delete_yes_delay():
+            self.ask_delete_after_cut_var.set(False)
         self._save_option("ask_delete_after_cut", self.ask_delete_after_cut_var)
-        if self.ask_delete_after_cut_var.get():
-            self._ask_delete_yes_delay()
 
     def _ask_delete_yes_delay(self):
         """A small dialog to set how long, in seconds, the Yes button of
         "Delete the original video?" stays greyed out (0: right away).
-        Cancel keeps the current value. Waits until it is closed."""
+        True when OKed; Cancel keeps the current value. Waits until it is
+        closed."""
         default = self._format_seconds(self.DEFAULT_DELETE_YES_DELAY)
         top = self._format_seconds(self.MAX_DELETE_YES_DELAY)
         dlg = tk.Toplevel(self, bg="#f0f0f0")
@@ -5035,12 +5037,14 @@ class LosslessVideoApp(_BaseTk):
             self.delete_yes_delay = value
             self.settings["delete_yes_delay"] = value
             save_settings(self.settings)
+            answer["ok"] = True
             dlg.destroy()
 
         def reset():
             value_var.set(default)
             error_lbl.config(text="")
 
+        answer = {"ok": False}
         buttons = tk.Frame(body, bg="#f0f0f0")
         buttons.pack(fill="x", pady=(px(10), 0))
         tk.Button(buttons, text="Cancel", width=9, command=dlg.destroy).pack(side="right")
@@ -5063,6 +5067,7 @@ class LosslessVideoApp(_BaseTk):
         dlg.grab_set()
         self.wait_window(dlg)
         self._delete_delay_dialog = None
+        return answer["ok"]
 
     def _set_cut_controls_enabled(self, enabled: bool):
         state = "normal" if enabled else "disabled"
