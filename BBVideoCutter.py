@@ -626,7 +626,12 @@ def run_ffmpeg(cmd, total_sec=None, progress=None):
     (`total_sec`), ffmpeg's machine-readable -progress stream is parsed and
     progress(fraction) is called from this (worker) thread as it runs.
     Output is decoded as UTF-8 with replacement so a filename that isn't
-    valid in the system codepage can't crash the read."""
+    valid in the system codepage can't crash the read.
+
+    -hide_banner keeps ffmpeg's version and build banner out of stderr, so
+    an error box shows only what went wrong."""
+    if "-hide_banner" not in cmd:
+        cmd = [cmd[0], "-hide_banner", *cmd[1:]]
     if progress is None or not total_sec or total_sec <= 0:
         return subprocess.run(
             cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
