@@ -4406,6 +4406,7 @@ class LosslessVideoApp(_BaseTk):
             "Best simple video editor this world has ever seen.\n\n"
             "Built with Python by Thmyris.\n\n"
             "Special thanks to\n"
+            "My sister - for hand drawing the logo, testing & feedback\n"
             "Josh (Madcat) - for testing and feedback",
         )
 
