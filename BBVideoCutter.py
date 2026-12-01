@@ -616,6 +616,16 @@ else:
 
 
 _PROGRESS_TIME_RE = re.compile(r"^out_time_(?:us|ms)=(\d+)$")
+# A video ffmpeg can't open: "[in#0 @ 0000...] Error opening input: <why>"
+# (its last line says <why> again) and "Error opening input file <path>."
+_OPEN_INPUT_DETAIL_RE = re.compile(r"^\[in#\d+ @ [0-9A-Fa-fx]+\] Error opening input: .*\n?", re.M)
+_OPEN_INPUT_FILE_RE = re.compile(r"^Error opening input file ", re.M)
+
+
+def tidy_ffmpeg_errors(text):
+    """Leaves only the path and the last line when ffmpeg can't open a
+    video: "<path>." then "Error opening input files: <why>"."""
+    return _OPEN_INPUT_FILE_RE.sub("", _OPEN_INPUT_DETAIL_RE.sub("", text))
 
 
 def run_ffmpeg(cmd, total_sec=None, progress=None):
@@ -629,14 +639,17 @@ def run_ffmpeg(cmd, total_sec=None, progress=None):
     valid in the system codepage can't crash the read.
 
     -hide_banner keeps ffmpeg's version and build banner out of stderr, so
-    an error box shows only what went wrong."""
+    an error box shows only what went wrong; tidy_ffmpeg_errors shortens
+    the "can't open the video" lines."""
     if "-hide_banner" not in cmd:
         cmd = [cmd[0], "-hide_banner", *cmd[1:]]
     if progress is None or not total_sec or total_sec <= 0:
-        return subprocess.run(
+        proc = subprocess.run(
             cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
             **SUBPROCESS_KWARGS,
         )
+        proc.stderr = tidy_ffmpeg_errors(proc.stderr)
+        return proc
 
     full_cmd = [cmd[0], "-progress", "pipe:1", "-nostats", *cmd[1:]]
     proc = subprocess.Popen(
@@ -654,7 +667,8 @@ def run_ffmpeg(cmd, total_sec=None, progress=None):
             progress(min(1.0, int(m.group(1)) / 1_000_000 / total_sec))
     proc.wait()
     drain.join()
-    return subprocess.CompletedProcess(full_cmd, proc.returncode, "", "".join(stderr_chunks))
+    return subprocess.CompletedProcess(full_cmd, proc.returncode, "",
+                                       tidy_ffmpeg_errors("".join(stderr_chunks)))
 
 
 def sub_progress(progress, lo, hi):

@@ -1,7 +1,9 @@
 """ffmpeg error boxes show only what went wrong, not ffmpeg's version and
 build banner: a cut whose video has gone since it was opened says "No such
 file or directory" with the path, and nothing of "ffmpeg version",
-"configuration:" or the lib versions."""
+"configuration:" or the lib versions, nor "[in#0 @ ...] Error opening
+input: ..." and "Error opening input file": just the path and the last
+line."""
 import os
 
 import harness
@@ -38,7 +40,9 @@ def body():
             and "libavutil" not in text, text)
     t.check("the cut's box: file not found, with the path",
             "No such file or directory" in text and gone in text, text)
-    t.check("the cut's box: short", len(text.splitlines()) <= 8, len(text.splitlines()))
+    t.check("the cut's box: only the path and the last line",
+            text == "The cut failed. Details:\n\n" + gone + ".\nError opening input files: No such file or directory\n",
+            repr(text))
 
 
 t.run(body)
