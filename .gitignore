@@ -14,6 +14,8 @@ release/build/installer_output/
 # as GitHub Releases instead of tracking in git
 release/BBVideoCutter-Setup.exe
 release/BBVideoCutter-Portable.zip
+release/BBVideoCutter-Win-Setup.exe
+release/BBVideoCutter-Win-Portable.zip
 release/BBVideoCutter-Linux-x86_64.tar.gz
 release/BBVideoCutter-Linux-amd64.deb
 
