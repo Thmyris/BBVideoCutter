@@ -4,19 +4,16 @@ What changed in each release. Newest first. "Unreleased" is everything
 since the last release; it becomes the next version's notes (which the
 app's update box shows as "What's new").
 
-## Unreleased (since v1.2)
+## Unreleased (since v1.3)
 
-- **The app's icon on its windows** instead of the default feather.
-- **The version in the window title.**
-- **The update box shows what every skipped version brought**, each under its own version.
-- **Cut Start and Cut End show 00:00:00.000 before a video is open**, instead of being empty.
+## v1.3 (2026-12-03)
+
+- **UI Improvements**
 - **A shorter About box.**
 - **Added easter eggs.**
 - **Audio: save the enabled tracks without combining them**, each kept as its own track at its own volume.
 - **After a cut, asking to open the new video is now an option** (Options menu), off by default.
 - **After a cut, ask to delete the original video** (Options menu, off by default). It goes to the Recycle Bin. Yes stays greyed out for 3 seconds; set your own delay, 0 allowed.
-- **Windows' installed apps list says "BarkBark Lossless Video Cutter vX.Y"** instead of "... version X.Y" (from the next installer on).
-- **Shorter ffmpeg error boxes:** only what went wrong (e.g. the file couldn't be found), without ffmpeg's version and build details.
 
 ## v1.2 (2026-10-27)
 
