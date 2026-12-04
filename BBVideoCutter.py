@@ -4109,8 +4109,7 @@ class LosslessVideoApp(_BaseTk):
         tag = str(release.get("tag_name"))
         if not is_newer_release(release):
             if manual:
-                messagebox.showinfo("Check for updates",
-                                    f"You have the latest version ({APP_VERSION}).")
+                self._show_latest(release)
             return
         if not manual and self.settings.get("update_skipped") == tag:
             return
@@ -4143,42 +4142,7 @@ class LosslessVideoApp(_BaseTk):
                  text=f"You have version {APP_VERSION}.").pack(fill="x", pady=(px(2), 0))
         notes = update_notes(release, release.get("_since"))
         if notes:
-            tk.Label(body, bg="#f0f0f0", anchor="w", font=("Segoe UI", 9, "bold"),
-                     text="What's new").pack(fill="x", pady=(px(10), px(2)))
-            box = tk.Frame(body, bg="#f0f0f0")
-            box.pack(fill="both", expand=True)
-            text = tk.Text(box, width=62, height=1, wrap="word", relief="solid",
-                           borderwidth=1, padx=px(6), pady=px(4), font=("Segoe UI", 9))
-            tall = insert_markdown(text, markdown_blocks(notes))
-            text.config(state="disabled")
-            text.pack(side="left", fill="both", expand=True)
-            bar = tk.Scrollbar(box, command=text.yview)
-            line = tkfont.Font(font=text.cget("font")).metrics("linespace")
-
-            def fit(tall):
-                """As tall as the notes (tall pixels), up to 12 lines; more
-                scrolls."""
-                lines = max(1, -(-tall // max(1, line)))
-                if int(text.cget("height")) != min(lines, 12):
-                    text.config(height=min(lines, 12))
-                if lines > 12 and not bar.winfo_manager():
-                    text.config(yscrollcommand=bar.set)
-                    bar.pack(side="right", fill="y")
-                elif lines <= 12 and bar.winfo_manager():
-                    bar.pack_forget()
-                    text.config(yscrollcommand="")
-
-            def remeasure(event):
-                """Tk's own measure, once the text has its real width
-                (before that it's 1 px wide and every word wraps)."""
-                if event.width < 50:
-                    return
-                tall = text.count("1.0", "end", "update", "ypixels")
-                fit(tall[0] if isinstance(tall, tuple) else tall or 0)
-
-            fit(tall)
-            text.bind("<Configure>", remeasure, add="+")
-            self._update_notes = text     # for the tests
+            self._update_notes = self._notes_view(body, "What's new", notes)   # for the tests
 
         def choose(choice):
             answer["choice"] = choice
@@ -4221,6 +4185,83 @@ class LosslessVideoApp(_BaseTk):
         self.wait_window(dlg)
         self._update_dialog = None
         return answer["choice"]
+
+    def _notes_view(self, body, heading, notes):
+        """Release notes (markdown) under a bold heading, in a text box as
+        tall as they are, up to 12 lines (more scroll). Returns the Text."""
+        tk.Label(body, bg="#f0f0f0", anchor="w", font=("Segoe UI", 9, "bold"),
+                 text=heading).pack(fill="x", pady=(px(10), px(2)))
+        box = tk.Frame(body, bg="#f0f0f0")
+        box.pack(fill="both", expand=True)
+        text = tk.Text(box, width=62, height=1, wrap="word", relief="solid",
+                       borderwidth=1, padx=px(6), pady=px(4), font=("Segoe UI", 9))
+        tall = insert_markdown(text, markdown_blocks(notes))
+        text.config(state="disabled")
+        text.pack(side="left", fill="both", expand=True)
+        bar = tk.Scrollbar(box, command=text.yview)
+        line = tkfont.Font(font=text.cget("font")).metrics("linespace")
+
+        def fit(tall):
+            """As tall as the notes (tall pixels), up to 12 lines; more
+            scrolls."""
+            lines = max(1, -(-tall // max(1, line)))
+            if int(text.cget("height")) != min(lines, 12):
+                text.config(height=min(lines, 12))
+            if lines > 12 and not bar.winfo_manager():
+                text.config(yscrollcommand=bar.set)
+                bar.pack(side="right", fill="y")
+            elif lines <= 12 and bar.winfo_manager():
+                bar.pack_forget()
+                text.config(yscrollcommand="")
+
+        def remeasure(event):
+            """Tk's own measure, once the text has its real width
+            (before that it's 1 px wide and every word wraps)."""
+            if event.width < 50:
+                return
+            tall = text.count("1.0", "end", "update", "ypixels")
+            fit(tall[0] if isinstance(tall, tuple) else tall or 0)
+
+        fit(tall)
+        text.bind("<Configure>", remeasure, add="+")
+        return text
+
+    def _show_latest(self, release):
+        """Check for updates found nothing newer: "You have the latest
+        version", then the latest release's notes. Waits until closed."""
+        notes = str(release.get("body") or "").strip()
+        if not notes:
+            messagebox.showinfo("Check for updates", f"You have the latest version ({APP_VERSION}).")
+            return
+        version = str(release.get("tag_name")).lstrip("vV")
+        dlg = tk.Toplevel(self, bg="#f0f0f0")
+        dlg.withdraw()
+        dlg.title("Check for updates")
+        dlg.transient(self)
+        dlg.resizable(False, False)
+        self._latest_dialog = dlg     # for the tests
+        body = tk.Frame(dlg, bg="#f0f0f0", padx=px(16), pady=px(12))
+        body.pack(fill="both", expand=True)
+        tk.Label(body, bg="#f0f0f0", anchor="w", font=("Segoe UI", 11, "bold"),
+                 text=f"You have the latest version ({APP_VERSION}).").pack(fill="x")
+        self._latest_notes = self._notes_view(body, f"What's new in {version}", notes)   # for the tests
+        ok = tk.Button(body, text="OK", width=10, default="active", command=dlg.destroy)
+        ok.pack(side="right", pady=(px(10), 0))
+        dlg.bind("<Return>", lambda e: dlg.destroy())
+        dlg.bind("<Escape>", lambda e: dlg.destroy())
+
+        self._theme_tree(dlg)
+        dlg.update_idletasks()
+        self._set_title_bar_dark(self._is_dark(), dlg)
+        w, h = dlg.winfo_reqwidth(), dlg.winfo_reqheight()
+        x = self.winfo_rootx() + (self.winfo_width() - w) // 2
+        y = self.winfo_rooty() + (self.winfo_height() - h) // 3
+        dlg.geometry(f"+{max(0, x)}+{max(0, y)}")
+        dlg.deiconify()
+        ok.focus_set()
+        dlg.grab_set()
+        self.wait_window(dlg)
+        self._latest_dialog = None
 
     def _update_offer_page(self, release, why):
         """The update can't be installed from here (why): offers the

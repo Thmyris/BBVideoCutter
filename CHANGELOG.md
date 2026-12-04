@@ -6,6 +6,8 @@ app's update box shows as "What's new").
 
 ## Unreleased (since v1.3)
 
+- **Check for updates shows what's new in your version** when there's no newer one.
+
 ## v1.3 (2026-12-03)
 
 - **UI Improvements**
